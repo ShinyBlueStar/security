@@ -102,4 +102,19 @@ class StatusServiceImplTest {
 
         assertEquals(1, result.getTotalElements());
     }
+
+    @Test
+    void missingDescriptionIsRejectedBeforeLookup() {
+        var update = new Status(null, "ACTIVE", null);
+        assertThrows(VaultDomainException.class, () -> service.updateStatusPersianDescription(update));
+        Mockito.verifyNoInteractions(statusRepository);
+    }
+
+    @Test
+    void saveReturningNullDoesNotReportSuccess() throws Exception {
+        var input = statusWith(null, "NEW");
+        when(statusRepository.save(input)).thenReturn(null);
+        assertThrows(VaultDomainException.class, () -> service.createStatus(input));
+        Mockito.verify(statusRepository).save(input);
+    }
 }

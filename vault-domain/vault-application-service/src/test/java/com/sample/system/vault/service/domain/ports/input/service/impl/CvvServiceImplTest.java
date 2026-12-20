@@ -108,5 +108,15 @@ class CvvServiceImplTest {
         assertEquals(StatusService.INPUT_PARAMETER_NOT_VALID, ex.getStatus());
         assertTrue(ex.getMessage().toLowerCase().contains("encrypteddata"));
     }
-}
 
+    @Test
+    void unavailableHmacServiceRaisesDomainError() throws Exception {
+        when(cryptoRepository.decrypt(anyString(), eq("cipher")))
+                .thenReturn("1234".getBytes(StandardCharsets.UTF_8));
+        when(cryptoRepository.hmac(anyString(), any())).thenThrow(new VaultException("offline"));
+
+        assertThrows(VaultDomainException.class, () -> service.verify(
+                new VerifyCvvRequest("card-1", hashedCvvDerivingTo1234(), "cipher")));
+        org.mockito.Mockito.verify(cryptoRepository).hmac(anyString(), any());
+    }
+}

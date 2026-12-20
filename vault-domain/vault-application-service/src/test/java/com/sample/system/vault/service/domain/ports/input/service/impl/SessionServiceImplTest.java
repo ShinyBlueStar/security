@@ -94,4 +94,19 @@ class SessionServiceImplTest {
 
         verify(sessionRepository, never()).save(any(Session.class));
     }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.NullAndEmptySource
+    @org.junit.jupiter.params.provider.ValueSource(strings = {" ", "\t"})
+    void invalidIdsNeverReachStorage(String id) {
+        assertThrows(VaultDomainException.class, () -> service.validateSession(id));
+        assertThrows(VaultDomainException.class, () -> service.expireSession(id));
+        Mockito.verifyNoInteractions(sessionRepository);
+    }
+
+    @Test
+    void nullChannelDoesNotCreateSession() {
+        assertThrows(VaultDomainException.class, () -> service.createSession(1L, null));
+        Mockito.verifyNoInteractions(sessionRepository);
+    }
 }

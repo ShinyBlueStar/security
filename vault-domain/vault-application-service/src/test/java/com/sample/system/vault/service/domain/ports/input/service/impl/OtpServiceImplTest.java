@@ -128,4 +128,28 @@ class OtpServiceImplTest {
 
         assertEquals(StatusService.INPUT_PARAMETER_NOT_VALID, ex.getStatus());
     }
+
+    @Test
+    void encryptionFailureLeavesOtpStorageUntouched() throws Exception {
+        when(cryptoRepository.encrypt(anyString(), any())).thenThrow(new VaultException("offline"));
+
+        assertThrows(VaultException.class, () -> service.generate(generateRequest("card-1")));
+        verify(cryptoRepository, never()).hmac(anyString(), any());
+        Mockito.verifyNoInteractions(redisOtpRepository);
+    }
+
+    @Test
+    void missingDigestWithLiveExpiryDoesNotConsumeRetry() throws Exception {
+        when(cryptoRepository.decrypt("otp-encrypt-key", "cipher")).thenReturn(new byte[6]);
+        when(redisOtpRepository.getExpireAt("card-1")).thenReturn(Instant.now().plusSeconds(120));
+
+        var error = assertThrows(VaultDomainException.class,
+                () -> service.verify(new VerifyOtpRequest("card-1", "cipher")));
+
+        assertEquals(StatusService.INPUT_PARAMETER_NOT_VALID, error.getStatus());
+        verify(redisOtpRepository).getOtp("card-1");
+        verify(redisOtpRepository, never()).incrementRetry(anyString(), any());
+        verify(redisOtpRepository, never()).deleteOtp(anyString());
+        verify(cryptoRepository, never()).hmac(anyString(), any());
+    }
 }

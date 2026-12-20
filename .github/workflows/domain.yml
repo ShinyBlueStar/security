@@ -1,0 +1,32 @@
+name: Domain tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  domain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/cache@v4
+        with:
+          path: .domain-cache
+          key: domain-${{ hashFiles('.github/domain/jars.lock') }}
+      - run: bash .github/domain/test.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: domain-coverage
+          path: domain-coverage/
+          retention-days: 14
+          if-no-files-found: error

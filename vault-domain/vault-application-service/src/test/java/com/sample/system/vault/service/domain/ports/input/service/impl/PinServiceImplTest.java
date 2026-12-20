@@ -98,4 +98,14 @@ class PinServiceImplTest {
 
         assertEquals(StatusService.PIN_IS_INVALID, ex.getStatus());
     }
+
+    @Test
+    void hmacFailureAfterEncryptionMapsToGenerationError() throws Exception {
+        when(cryptoRepository.encrypt(eq("pin-encrypt-key"), any())).thenReturn("cipher");
+        when(cryptoRepository.hmac(eq("pin-hmac-key"), any())).thenThrow(new VaultException("offline"));
+
+        var error = assertThrows(VaultDomainException.class,
+                () -> service.generate(generateRequest("card-1")));
+        assertEquals(StatusService.PIN_GENERATION_ERROR, error.getStatus());
+    }
 }

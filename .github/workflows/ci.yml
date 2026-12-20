@@ -9,6 +9,7 @@ on:
 
 jobs:
   test:
+    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_INTERNAL_CI == 'true'
     # com.pcp.banking.system:common-domain/common-application are private artifacts only
     # resolvable through the internal Nexus, so this job (like docker-build below) needs
     # a runner with network access to it - adjust `runs-on` for your environment - and

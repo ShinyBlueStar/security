@@ -1,5 +1,7 @@
 # Vault Service
 
+[![Domain tests](https://github.com/ShinyBlueStar/security/actions/workflows/domain.yml/badge.svg?branch=main)](https://github.com/ShinyBlueStar/security/actions/workflows/domain.yml)
+
 A microservice for securely handling sensitive bank card data — generating and verifying **PIN**, **OTP (PIN2)**, and **CVV2** — that never stores sensitive values in plaintext and delegates all encryption/hashing to **HashiCorp Vault** (Transit Secrets Engine).
 
 The project is a **multi-module Maven** build following **Hexagonal / Clean Architecture**, keeping the domain (business logic) fully isolated from framework, database, and infrastructure concerns.
@@ -164,27 +166,36 @@ Three profiles are defined at both the Maven and Spring level:
 
 ---
 
-## Tests
+## Domain tests
 
-```bash
-mvn test
-```
+Run `bash .github/domain/test.sh` from the repository root with JDK 21, Bash,
+curl and shasum. Open `domain-coverage/index.html` for the JaCoCo report.
+The script verifies downloaded jars against SHA-256 hashes in
+`.github/domain/jars.lock` and uses a temporary source copy to remove one
+unused private BaseEntity import from Card.java. It compiles both domain
+modules from source without relying on checked-in class files.
 
-Unit test coverage currently focuses on the domain services that handle sensitive card data: `CvvServiceImpl`, `PinServiceImpl`, `OtpServiceImpl`, `SessionServiceImpl`, and `StatusServiceImpl` (all in `vault-domain/vault-application-service`), covering both success paths and the domain exceptions each one raises. The REST/security layer (`VaultController`, `SecurityConfig`) has no automated test coverage yet.
+The tests use Mockito at the CryptoRepository and Redis boundaries.
+They check PIN and CVV provider failures, missing OTP state, session validation
+and status persistence. They do not contact a live Vault or Redis instance,
+exercise REST security, or build the application image.
 
----
+### Local measurements on Java 21
+
+| Domain suite | Passed | Failed | Lines | Branches |
+| --- | ---: | ---: | ---: | ---: |
+| Original | 30 | 0 | 202/971 (20.8%) | 51/406 (12.6%) |
+| Expanded | 41 | 0 | 211/971 (21.7%) | 59/406 (14.5%) |
+
+Coverage includes domain utilities and DTOs. Other modules are outside this report.
 
 ## CI/CD
 
-`.github/workflows/ci.yml` defines two jobs:
+**Domain tests** runs on pushes and pull requests to main without repository
+secrets. Each successful run publishes the HTML and XML reports as
+`domain-coverage` for 14 days.
 
-- **`test`** — runs `mvn test` on every push/PR to `main`.
-- **`docker-build`** — builds the image defined in `vault-container/Dockerfile` on pushes to `main`, using a Docker BuildKit secret mount for the Maven/Nexus credentials so they never end up baked into an image layer or the build cache (unlike passing them as plain `ARG`s).
-
-Both jobs need `NEXUS_USERNAME`/`NEXUS_PASSWORD` set as repository secrets, and a runner with network access to the internal Nexus/registry (`repo.bmicc.ir`, `hub.bmicc.ir`) — adjust `runs-on` in the workflow for your environment (e.g. a self-hosted runner) if `ubuntu-latest` can't reach them.
-
-To build the image locally with the same secret-mount approach:
-
-```bash
-docker build --secret id=maven_settings,src=/path/to/your/settings.xml -f vault-container/Dockerfile .
-```
+The separate **CI** workflow requires private Maven dependencies and network
+access. Run it manually to test the full Maven build, or set the repository
+variable `ENABLE_INTERNAL_CI=true` to enable its automatic tests and the
+Docker build on main pushes. The image is built without publishing it.
